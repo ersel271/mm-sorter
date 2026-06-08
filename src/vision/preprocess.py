@@ -76,7 +76,7 @@ class Preprocessor:
         blurred = cv2.GaussianBlur(roi, (blur_k, blur_k), 0)
         hsv = cv2.cvtColor(blurred, cv2.COLOR_BGR2HSV)
         gray = cv2.cvtColor(blurred, cv2.COLOR_BGR2GRAY)
-        mask = self._make_mask(hsv)
+        mask = self._make_mask(hsv, blurred)
         contour, area = self._find_largest_contour(mask)
 
         max_area = self._cfg.get("max_area", 0)
@@ -121,28 +121,53 @@ class Preprocessor:
         dh = int(h * (1 - frac) / 2)
         return frame[dh:h - dh, dw:w - dw].copy(), (dw, dh)
 
-    def _make_mask(self, hsv: np.ndarray) -> np.ndarray:
+    def _make_mask(self, hsv: np.ndarray, bgr: np.ndarray = None) -> np.ndarray:
         """
         generate a binary mask by thresholding the saturation channel with an
         optional dark-object secondary path, followed by morphological cleanup
         """
         sat = hsv[:, :, 1]
-        val = hsv[:, :, 2]
         _, primary = cv2.threshold(sat, self._cfg["sat_threshold"], 255, cv2.THRESH_BINARY)
 
-        # defaults (255, 255, 0, 0) disable the secondary path when these fields are absent from config
-        sat_min_dark  = self._cfg.get("sat_min_dark", 255)
-        sat_max_dark  = self._cfg.get("sat_max_dark", 255)
-        val_min_dark  = self._cfg.get("val_min_dark", 0)
-        val_max_dark  = self._cfg.get("val_max_dark", 0)
-        _, dark_sat_lower = cv2.threshold(sat, sat_min_dark, 255, cv2.THRESH_BINARY)
-        _, dark_sat_upper = cv2.threshold(sat, sat_max_dark, 255, cv2.THRESH_BINARY_INV)
-        _, dark_val_upper = cv2.threshold(val, val_max_dark, 255, cv2.THRESH_BINARY_INV)
-        _, dark_val_lower = cv2.threshold(val, val_min_dark - 1, 255, cv2.THRESH_BINARY)
-        secondary = cv2.bitwise_and(
-            cv2.bitwise_and(dark_sat_lower, dark_sat_upper),
-            cv2.bitwise_and(dark_val_upper, dark_val_lower),
-        )
+        sec_color_space = self._cfg.get("sec_color_space", "hsv").lower()
+
+        if sec_color_space in {"ycrcb", "ycbcr"}:
+            if bgr is None:
+                bgr = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+            ycrcb = cv2.cvtColor(bgr, cv2.COLOR_BGR2YCrCb)
+            y_min = self._cfg.get("ycrcb_y_min", 0)
+            y_max = self._cfg.get("ycrcb_y_max", 255)
+            cr_min = self._cfg.get("ycrcb_cr_min", 0)
+            cr_max = self._cfg.get("ycrcb_cr_max", 255)
+            cb_min = self._cfg.get("ycrcb_cb_min", 0)
+            cb_max = self._cfg.get("ycrcb_cb_max", 255)
+            secondary = cv2.inRange(ycrcb, (y_min, cr_min, cb_min), (y_max, cr_max, cb_max))
+        elif sec_color_space == "lab":
+            if bgr is None:
+                bgr = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+            lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB)
+            l_min = self._cfg.get("lab_l_min", 0)
+            l_max = self._cfg.get("lab_l_max", 255)
+            a_min = self._cfg.get("lab_a_min", 0)
+            a_max = self._cfg.get("lab_a_max", 255)
+            b_min = self._cfg.get("lab_b_min", 0)
+            b_max = self._cfg.get("lab_b_max", 255)
+            secondary = cv2.inRange(lab, (l_min, a_min, b_min), (l_max, a_max, b_max))
+        else:
+            val = hsv[:, :, 2]
+            # defaults (255, 255, 0, 0) disable the secondary path when these fields are absent from config
+            sat_min_dark  = self._cfg.get("sat_min_dark", 255)
+            sat_max_dark  = self._cfg.get("sat_max_dark", 255)
+            val_min_dark  = self._cfg.get("val_min_dark", 0)
+            val_max_dark  = self._cfg.get("val_max_dark", 0)
+            _, dark_sat_lower = cv2.threshold(sat, sat_min_dark, 255, cv2.THRESH_BINARY)
+            _, dark_sat_upper = cv2.threshold(sat, sat_max_dark, 255, cv2.THRESH_BINARY_INV)
+            _, dark_val_upper = cv2.threshold(val, val_max_dark, 255, cv2.THRESH_BINARY_INV)
+            _, dark_val_lower = cv2.threshold(val, val_min_dark - 1, 255, cv2.THRESH_BINARY)
+            secondary = cv2.bitwise_and(
+                cv2.bitwise_and(dark_sat_lower, dark_sat_upper),
+                cv2.bitwise_and(dark_val_upper, dark_val_lower),
+            )
 
         morph_k = self._cfg["morph_kernel"]
         kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (morph_k, morph_k))

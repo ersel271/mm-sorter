@@ -430,3 +430,25 @@ class TestValidationOptionalFields:
             "sec_min_area": 0,
             "sec_morph_dilate_iter": 0,
         })
+
+    def test_sec_color_space_wrong_type(self):
+        with pytest.raises(ConfigError, match=r"preprocess\.sec_color_space"):
+            make_config(preprocess={"sec_color_space": 123})
+
+    def test_sec_color_space_invalid(self):
+        with pytest.raises(ConfigError, match="sec_color_space"):
+            make_config(preprocess={"sec_color_space": "rgb"})
+
+    def test_sec_color_space_valid(self):
+        make_config(preprocess={"sec_color_space": "ycrcb"})
+        make_config(preprocess={"sec_color_space": "YCbCr"})
+        make_config(preprocess={"sec_color_space": "lab"})
+        make_config(preprocess={"sec_color_space": "HSV"})
+
+    def test_ycrcb_param_above_range(self):
+        with pytest.raises(ConfigError, match="ycrcb_y_min"):
+            make_config(preprocess={"sec_color_space": "ycrcb", "ycrcb_y_min": 256})
+
+    def test_lab_param_negative(self):
+        with pytest.raises(ConfigError, match="lab_a_max"):
+            make_config(preprocess={"sec_color_space": "lab", "lab_a_max": -1})

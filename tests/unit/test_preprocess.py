@@ -244,6 +244,83 @@ class TestDualMask:
         mask = p._make_mask(self._hsv_patch(0, 114, 80))
         assert np.count_nonzero(mask) == 0
 
+    def test_ycrcb_secondary_path(self):
+        import cv2
+        bgr = np.full((200, 200, 3), (120, 130, 140), dtype=np.uint8)
+        hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+        ycrcb = cv2.cvtColor(bgr, cv2.COLOR_BGR2YCrCb)
+        y_val, cr_val, cb_val = ycrcb[0, 0]
+        
+        p_in = Preprocessor(make_config(preprocess={
+            "sat_threshold": 255,
+            "sec_color_space": "ycrcb",
+            "ycrcb_y_min": int(y_val - 5), "ycrcb_y_max": int(y_val + 5),
+            "ycrcb_cr_min": int(cr_val - 5), "ycrcb_cr_max": int(cr_val + 5),
+            "ycrcb_cb_min": int(cb_val - 5), "ycrcb_cb_max": int(cb_val + 5),
+            "sec_min_area": 0, "morph_erode_iter": 0, "morph_dilate_iter": 0,
+            "sec_morph_erode_iter": 0, "sec_morph_dilate_iter": 0,
+        }))
+        mask = p_in._make_mask(hsv, bgr)
+        assert np.all(mask == 255)
+        
+        p_out = Preprocessor(make_config(preprocess={
+            "sat_threshold": 255,
+            "sec_color_space": "ycrcb",
+            "ycrcb_y_min": int(y_val + 10), "ycrcb_y_max": int(y_val + 20),
+            "sec_min_area": 0, "morph_erode_iter": 0, "morph_dilate_iter": 0,
+            "sec_morph_erode_iter": 0, "sec_morph_dilate_iter": 0,
+        }))
+        mask = p_out._make_mask(hsv, bgr)
+        assert np.count_nonzero(mask) == 0
+
+    def test_lab_secondary_path(self):
+        import cv2
+        bgr = np.full((200, 200, 3), (120, 130, 140), dtype=np.uint8)
+        hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+        lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB)
+        l_val, a_val, b_val = lab[0, 0]
+        
+        p_in = Preprocessor(make_config(preprocess={
+            "sat_threshold": 255,
+            "sec_color_space": "lab",
+            "lab_l_min": int(l_val - 5), "lab_l_max": int(l_val + 5),
+            "lab_a_min": int(a_val - 5), "lab_a_max": int(a_val + 5),
+            "lab_b_min": int(b_val - 5), "lab_b_max": int(b_val + 5),
+            "sec_min_area": 0, "morph_erode_iter": 0, "morph_dilate_iter": 0,
+            "sec_morph_erode_iter": 0, "sec_morph_dilate_iter": 0,
+        }))
+        mask = p_in._make_mask(hsv, bgr)
+        assert np.all(mask == 255)
+        
+        p_out = Preprocessor(make_config(preprocess={
+            "sat_threshold": 255,
+            "sec_color_space": "lab",
+            "lab_l_min": int(l_val + 10), "lab_l_max": int(l_val + 20),
+            "sec_min_area": 0, "morph_erode_iter": 0, "morph_dilate_iter": 0,
+            "sec_morph_erode_iter": 0, "sec_morph_dilate_iter": 0,
+        }))
+        mask = p_out._make_mask(hsv, bgr)
+        assert np.count_nonzero(mask) == 0
+
+    def test_secondary_path_converts_hsv_to_bgr_when_bgr_none(self):
+        import cv2
+        hsv = np.full((200, 200, 3), (15, 200, 180), dtype=np.uint8)
+        bgr = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+        ycrcb = cv2.cvtColor(bgr, cv2.COLOR_BGR2YCrCb)
+        y_val, cr_val, cb_val = ycrcb[0, 0]
+        
+        p = Preprocessor(make_config(preprocess={
+            "sat_threshold": 255,
+            "sec_color_space": "ycrcb",
+            "ycrcb_y_min": int(y_val - 5), "ycrcb_y_max": int(y_val + 5),
+            "ycrcb_cr_min": int(cr_val - 5), "ycrcb_cr_max": int(cr_val + 5),
+            "ycrcb_cb_min": int(cb_val - 5), "ycrcb_cb_max": int(cb_val + 5),
+            "sec_min_area": 0, "morph_erode_iter": 0, "morph_dilate_iter": 0,
+            "sec_morph_erode_iter": 0, "sec_morph_dilate_iter": 0,
+        }))
+        mask = p._make_mask(hsv)
+        assert np.all(mask == 255)
+
 @pytest.mark.smoke
 class TestColourConversions:
     """verify HSV and grayscale conversions match expected shapes and types."""

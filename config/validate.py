@@ -86,6 +86,19 @@ _OPTIONAL_FIELDS: dict[str, dict[str, type | tuple[type, ...]]] = {
         "sat_max_dark": int,
         "val_min_dark": int,
         "val_max_dark": int,
+        "sec_color_space": str,
+        "ycrcb_y_min": int,
+        "ycrcb_y_max": int,
+        "ycrcb_cr_min": int,
+        "ycrcb_cr_max": int,
+        "ycrcb_cb_min": int,
+        "ycrcb_cb_max": int,
+        "lab_l_min": int,
+        "lab_l_max": int,
+        "lab_a_min": int,
+        "lab_a_max": int,
+        "lab_b_min": int,
+        "lab_b_max": int,
         "sec_morph_erode_iter": int,
         "sec_min_area": int,
         "sec_morph_dilate_iter": int,
@@ -248,6 +261,17 @@ def _validate_ranges_preprocess(pre: dict) -> None:
         raise ConfigError("preprocess.sec_min_area must be >= 0")
     if "sec_morph_dilate_iter" in pre and pre["sec_morph_dilate_iter"] < 0:
         raise ConfigError("preprocess.sec_morph_dilate_iter must be >= 0")
+    if "sec_color_space" in pre:
+        color_space = pre["sec_color_space"].lower()
+        if color_space not in {"hsv", "ycrcb", "ycbcr", "lab"}:
+            raise ConfigError(
+                f"preprocess.sec_color_space must be one of 'hsv', 'ycrcb', 'ycbcr', 'lab', "
+                f"got {pre['sec_color_space']!r}"
+            )
+    for key in ("ycrcb_y_min", "ycrcb_y_max", "ycrcb_cr_min", "ycrcb_cr_max", "ycrcb_cb_min", "ycrcb_cb_max",
+                "lab_l_min", "lab_l_max", "lab_a_min", "lab_a_max", "lab_b_min", "lab_b_max"):
+        if key in pre and not (0 <= pre[key] <= 255):
+            raise ConfigError(f"preprocess.{key} must be in range 0--255")
 
 def _validate_ranges_features(feat: dict) -> None:
     if feat["hue_bins"] < 1:
